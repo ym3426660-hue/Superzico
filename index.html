@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>مغامرة زكريا الكبرى 👑</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; touch-action: none; }
+        canvas { display: block; }
+        #hud {
+            position: absolute; top: 10px; width: 100%; display: flex;
+            justify-content: space-around; color: white; font-weight: bold;
+            text-shadow: 2px 2px #000; z-index: 10; pointer-events: none;
+        }
+        .btns { position: absolute; bottom: 30px; width: 100%; display: flex; justify-content: space-evenly; }
+        .b { width: 75px; height: 75px; background: rgba(0,0,0,0.6); border: 3px solid #fff; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; user-select: none; }
+        .b:active { background: #ff4757; }
+    </style>
+</head>
+<body>
+
+<div id="hud">
+    <div>البطل: زكريا 👑</div>
+    <div>الأرواح: <span id="hp">❤️❤️❤️</span></div>
+    <div>النقاط: <span id="sc">0</span></div>
+</div>
+
+<canvas id="c"></canvas>
+
+<div class="btns">
+    <div class="b" id="l">◀</div>
+    <div class="b" id="j">قفز ⬆️</div>
+    <div class="b" id="r">▶</div>
+    <div class="b" id="s">نار 🔥</div>
+</div>
+
+<script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let score = 0; let lives = 3; let gameActive = true;
+    let jumpCount = 0;
+
+    const p = { x: 50, y: 0, w: 40, h: 60, vX: 0, vY: 0, speed: 7, jump: 14, g: 0.8, dir: "R" };
+    const plats = []; const enemies = []; const bullets = []; const enemyBullets = [];
+
+    function init() {
+        // إنشاء الأرض والمنصات (مع حفر)
+        for(let i=0; i<100; i++) {
+            if (i % 7 !== 0 || i < 3) {
+                plats.push({ x: i * 200, y: canvas.height - 70, w: 180, h: 70 });
+            }
+            if (i > 2 && Math.random() > 0.5) {
+                plats.push({ x: i * 200 + 50, y: canvas.height - 220, w: 100, h: 20 });
+            }
+            // وحوش طائرة
+            if (i > 5 && i % 4 === 0) {
+                enemies.push({ x: i * 200, y: 100 + Math.random()*150, w: 40, h: 40, lastS: 0 });
+            }
+        }
+    }
+
+    const keys = {};
+    function update() {
+        if(!gameActive) return;
+
+        if (keys.R) { p.vX = p.speed; p.dir = "R"; }
+        else if (keys.L) { p.vX = -p.speed; p.dir = "L"; }
+        else p.vX *= 0.8;
+
+        p.vY += p.g; p.x += p.vX; p.y += p.vY;
+
+        let grounded = false;
+        plats.forEach(pl => {
+            if (p.x < pl.x + pl.w && p.x + p.w > pl.x && p.y + p.h > pl.y && p.y + p.h < pl.y + 20) {
+                if (p.vY > 0) { p.vY = 0; p.y = pl.y - p.h; grounded = true; jumpCount = 0; }
+            }
+        });
+
+        if (p.y > canvas.height) { hit(); }
+
+        // هجوم الوحوش الطائرة
+        let now = Date.now();
+        enemies.forEach(e => {
+            if (Math.abs(e.x - p.x) < 500 && now - e.lastS > 2500) {
+                enemyBullets.push({ x: e.x, y: e.y + 20, vY: 5 });
+                e.lastS = now;
+            }
+        });
+
+        // رصاص اللاعب
+        bullets.forEach((b, i) => {
+            b.x += b.vX;
+            enemies.forEach((e, ei) => {
+                if (b.x > e.x && b.x < e.x + e.w && b.y > e.y && b.y < e.y + e.h) {
+                    enemies.splice(ei, 1); bullets.splice(i, 1); score += 50;
+                }
+            });
+        });
+
+        // رصاص الأعداء
+        enemyBullets.forEach((eb, i) => {
+            eb.y += eb.vY;
+            if (eb.x < p.x + p.w && eb.x + 10 > p.x && eb.y < p.y + p.h && eb.y + 10 > p.y) {
+                enemyBullets.splice(i, 1); hit();
+            }
+        });
+
+        score = Math.max(score, Math.floor(p.x / 10));
+        document.getElementById("sc").innerText = score;
+        draw();
+        requestAnimationFrame(update);
+    }
+
+    function hit() {
+        lives--;
+        document.getElementById("hp").innerText = "❤️".repeat(lives);
+        if (lives <= 0) { gameActive = false; alert("انتهت اللعبة يا زكريا! نقاطك: " + score); location.reload(); }
+        else { p.x -= 200; p.y = 0; p.vY = 0; }
+    }
+
+    function draw() {
+        ctx.clearRect(0,0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(-p.x + 100, 0);
+
+        // رسم السحاب
+        ctx.fillStyle = "white";
+        for(let i=0; i<20; i++) { ctx.beginPath(); ctx.arc(i*500, 100, 30, 0, Math.PI*2); ctx.fill(); }
+
+        // رسم المنصات
+        plats.forEach(pl => {
+            ctx.fillStyle = "#2ed573"; ctx.fillRect(pl.x, pl.y, pl.w, 10);
+            ctx.fillStyle = "#747d8c"; ctx.fillRect(pl.x, pl.y + 10, pl.w, pl.h - 10);
+        });
+
+        // رسم الوحوش
+        enemies.forEach(e => {
+            ctx.fillStyle = "#ff4757"; ctx.fillRect(e.x, e.y, e.w, e.h);
+            ctx.fillStyle = "white"; ctx.fillRect(e.x+5, e.y+10, 10, 10); ctx.fillRect(e.x+25, e.y+10, 10, 10);
+        });
+
+        // رصاص
+        ctx.fillStyle = "yellow"; bullets.forEach(b => ctx.fillRect(b.x, b.y, 15, 5));
+        ctx.fillStyle = "#1e90ff"; enemyBullets.forEach(eb => ctx.fillRect(eb.x, eb.y, 10, 10));
+
+        // بطلنا زكريا
+        ctx.fillStyle = "#ffdbac"; ctx.fillRect(p.x+5, p.y, 30, 30); // رأس
+        ctx.fillStyle = "#2f3542"; ctx.fillRect(p.x, p.y+30, 40, 30); // جسم
+        ctx.fillStyle = "gold"; ctx.font = "bold 12px Arial"; ctx.fillText("ZAKARIA", p.x-5, p.y-10);
+
+        ctx.restore();
+    }
+
+    const setKey = (id, k) => {
+        const b = document.getElementById(id);
+        b.ontouchstart = (e) => { 
+            e.preventDefault(); 
+            if(id === 'j') {
+                if(jumpCount < 2) { p.vY = -p.jump; jumpCount++; }
+            } else if(id === 's') {
+                bullets.push({ x: p.x + (p.dir=="R"?40:0), y: p.y + 35, vX: p.dir=="R"?15:-15 });
+            } else { keys[k] = true; }
+        };
+        b.ontouchend = (e) => { e.preventDefault(); keys[k] = false; };
+    };
+    setKey('l', 'L'); setKey('r', 'R'); setKey('j', 'J'); setKey('s', 'S');
+
+    init(); update();
+</script>
+</body>
+</html>
