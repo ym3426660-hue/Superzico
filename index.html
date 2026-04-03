@@ -1,174 +1,214 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>مغامرة زكريا الكبرى 👑</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظومة مستشفى بن ناصر القروي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; touch-action: none; }
-        canvas { display: block; }
-        #hud {
-            position: absolute; top: 10px; width: 100%; display: flex;
-            justify-content: space-around; color: white; font-weight: bold;
-            text-shadow: 2px 2px #000; z-index: 10; pointer-events: none;
-        }
-        .btns { position: absolute; bottom: 30px; width: 100%; display: flex; justify-content: space-evenly; }
-        .b { width: 75px; height: 75px; background: rgba(0,0,0,0.6); border: 3px solid #fff; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; user-select: none; }
-        .b:active { background: #ff4757; }
+        :root { --primary: #dc3545; --dark: #212529; --success: #28a745; --light: #f8f9fa; --gray: #6c757d; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, sans-serif; margin: 0; background-color: #f4f7f6; color: var(--dark); overflow-x: hidden; }
+        
+        /* شاشة البداية */
+        .full-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; text-align: center; }
+        .logo-main { width: 160px; height: 160px; object-fit: contain; margin-bottom: 15px; border-radius: 50%; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        
+        .portal-btn { width: 100%; max-width: 320px; padding: 15px; margin: 10px 0; border: none; border-radius: 12px; font-size: 17px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.3s; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-patient { background: var(--primary); color: white; }
+        .btn-staff { background: var(--dark); color: white; }
+        .btn-exit { background: #eee; color: #555; font-size: 14px; margin-top: 20px; }
+
+        /* واجهة التطبيق */
+        #main-app { display: none; }
+        header { background: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .content { padding: 20px; max-width: 800px; margin: 0 auto; padding-bottom: 100px; }
+        .card { background: white; border-radius: 15px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border-right: 5px solid var(--primary); }
+        
+        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        .action-btn { background: var(--primary); color: white; border: none; font-weight: bold; cursor: pointer; }
+        
+        .hidden { display: none; }
+        .dev-tag { font-size: 11px; color: #bbb; margin-top: 30px; letter-spacing: 1px; }
+        
+        /* أزرار التحكم للمسؤول */
+        .admin-nav { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn-back { background: var(--gray); color: white; border: none; padding: 10px; border-radius: 8px; flex: 1; cursor: pointer; font-weight: bold; }
     </style>
 </head>
 <body>
 
-<div id="hud">
-    <div>البطل: زكريا 👑</div>
-    <div>الأرواح: <span id="hp">❤️❤️❤️</span></div>
-    <div>النقاط: <span id="sc">0</span></div>
+<div id="welcome-screen" class="full-screen">
+    <img src="FB_IMG_1775228558406.jpg" class="logo-main" onerror="this.src='https://via.placeholder.com/160?text=Logo'">
+    <h1 style="font-size: 24px; margin-bottom: 5px;">مستشفى بن ناصر القروي</h1>
+    <p style="color: var(--gray); margin-bottom: 25px;">المنظومة الرقمية الموحدة</p>
+    
+    <button class="portal-btn btn-patient" onclick="showAuth('patient')"><i class="fa fa-user-injured"></i> دخول المرضى</button>
+    <button class="portal-btn btn-staff" onclick="showAuth('staff')"><i class="fa fa-lock"></i> دخول المسؤول</button>
+    
+    <button class="portal-btn btn-exit" onclick="closeSystem()"><i class="fa fa-times-circle"></i> إغلاق المنظومة</button>
+    
+    <div class="dev-tag">تم التطوير بواسطة م. زكريا</div>
 </div>
 
-<canvas id="c"></canvas>
+<div id="auth-screen" class="full-screen hidden">
+    <div style="width:100%; max-width:350px;">
+        <h2 id="auth-title">تسجيل الدخول</h2>
+        <div id="patient-fields" class="hidden">
+            <input type="text" id="p_fullname" placeholder="الاسم الكامل" class="hidden signup-only">
+            <input type="tel" id="p_phone" placeholder="رقم الهاتف">
+        </div>
+        <input type="password" id="auth_pass" placeholder="كلمة المرور">
+        <button class="action-btn" onclick="processAuth()" id="mainAuthBtn">دخول</button>
+        
+        <div id="switch-mode" style="margin-top:15px; font-size:14px;">
+            <a href="javascript:void(0)" onclick="toggleSignup()" id="auth-link" style="color:var(--primary); text-decoration:none; font-weight:bold;">إنشاء حساب جديد</a>
+        </div>
+        <button onclick="location.reload()" style="background:none; border:none; color:var(--gray); cursor:pointer; text-decoration:underline; margin-top:15px;">رجوع للرئيسية</button>
+    </div>
+</div>
 
-<div class="btns">
-    <div class="b" id="l">◀</div>
-    <div class="b" id="j">قفز ⬆️</div>
-    <div class="b" id="r">▶</div>
-    <div class="b" id="s">نار 🔥</div>
+<div id="main-app">
+    <header>
+        <h2 id="header-title">المنظومة الرقمية</h2>
+        <button onclick="location.reload()" style="background:none; border:none; color:var(--primary); font-size:20px;"><i class="fa fa-sign-out-alt"></i></button>
+    </header>
+
+    <div class="content">
+        <div id="staff-section" class="hidden">
+            <div class="admin-nav">
+                <button class="btn-back" onclick="location.reload()"><i class="fa fa-arrow-right"></i> خروج المسؤول</button>
+            </div>
+            <div class="card" style="background:var(--dark); color:white; border:none;">
+                <h3 style="color:white"><i class="fa fa-shield-alt"></i> لوحة الإدارة الاستراتيجية</h3>
+                <p>إجمالي الحجوزات: <span id="stat_books">0</span></p>
+            </div>
+            <div class="card">
+                <h3>إضافة طبيب جديد</h3>
+                <input type="text" id="new_doc_name" placeholder="اسم الطبيب">
+                <input type="text" id="new_doc_spec" placeholder="العيادة/التخصص">
+                <button class="action-btn" onclick="addNewDoctor()">حفظ البيانات</button>
+            </div>
+            <div class="card">
+                <h3>أرشيف الحجوزات</h3>
+                <div id="staff_all_history"></div>
+            </div>
+        </div>
+
+        <div id="patient-section" class="hidden">
+            <div class="card">
+                <h3>حجز موعد جديد</h3>
+                <select id="booking_doctor_list"><option value="">-- اختر الطبيب --</option></select>
+                <input type="date" id="booking_date">
+                <button class="action-btn" onclick="makeBooking()">تأكيد الموعد</button>
+            </div>
+            <div class="card">
+                <h3>سجل مواعيدي</h3>
+                <div id="patient_history"></div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
-    const canvas = document.getElementById("c");
-    const ctx = canvas.getContext("2d");
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    let db_accounts = JSON.parse(localStorage.getItem('h_accounts')) || [];
+    let db_doctors = JSON.parse(localStorage.getItem('h_doctors')) || [];
+    let db_bookings = JSON.parse(localStorage.getItem('h_bookings')) || [];
 
-    let score = 0; let lives = 3; let gameActive = true;
-    let jumpCount = 0;
+    let current_user = null;
+    let auth_mode = "login";
+    let active_portal = "";
 
-    const p = { x: 50, y: 0, w: 40, h: 60, vX: 0, vY: 0, speed: 7, jump: 14, g: 0.8, dir: "R" };
-    const plats = []; const enemies = []; const bullets = []; const enemyBullets = [];
+    function showAuth(portal) {
+        active_portal = portal;
+        document.getElementById('welcome-screen').classList.add('hidden');
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('auth-title').innerText = (portal === 'staff') ? "دخول المسؤول" : "دخول المرضى";
+        document.getElementById('patient-fields').classList.toggle('hidden', portal === 'staff');
+        document.getElementById('switch-mode').classList.toggle('hidden', portal === 'staff');
+    }
 
-    function init() {
-        // إنشاء الأرض والمنصات (مع حفر)
-        for(let i=0; i<100; i++) {
-            if (i % 7 !== 0 || i < 3) {
-                plats.push({ x: i * 200, y: canvas.height - 70, w: 180, h: 70 });
-            }
-            if (i > 2 && Math.random() > 0.5) {
-                plats.push({ x: i * 200 + 50, y: canvas.height - 220, w: 100, h: 20 });
-            }
-            // وحوش طائرة
-            if (i > 5 && i % 4 === 0) {
-                enemies.push({ x: i * 200, y: 100 + Math.random()*150, w: 40, h: 40, lastS: 0 });
+    function toggleSignup() {
+        auth_mode = (auth_mode === "login") ? "signup" : "login";
+        document.getElementById('mainAuthBtn').innerText = (auth_mode === "signup") ? "فتح حساب" : "دخول";
+        document.querySelectorAll('.signup-only').forEach(el => el.classList.toggle('hidden'));
+    }
+
+    function processAuth() {
+        const pass = document.getElementById('auth_pass').value;
+        if(active_portal === 'staff') {
+            if(pass === "123") launchSystem('staff', {name: 'المسؤول'});
+            else alert("كلمة السر خاطئة!");
+        } else {
+            const phone = document.getElementById('p_phone').value;
+            if(auth_mode === 'signup') {
+                const name = document.getElementById('p_fullname').value;
+                db_accounts.push({name, phone, pass});
+                localStorage.setItem('h_accounts', JSON.stringify(db_accounts));
+                alert("تم التسجيل!"); location.reload();
+            } else {
+                let user = db_accounts.find(u => u.phone === phone && u.pass === pass);
+                if(user) launchSystem('patient', user); else alert("بيانات خطأ!");
             }
         }
     }
 
-    const keys = {};
-    function update() {
-        if(!gameActive) return;
-
-        if (keys.R) { p.vX = p.speed; p.dir = "R"; }
-        else if (keys.L) { p.vX = -p.speed; p.dir = "L"; }
-        else p.vX *= 0.8;
-
-        p.vY += p.g; p.x += p.vX; p.y += p.vY;
-
-        let grounded = false;
-        plats.forEach(pl => {
-            if (p.x < pl.x + pl.w && p.x + p.w > pl.x && p.y + p.h > pl.y && p.y + p.h < pl.y + 20) {
-                if (p.vY > 0) { p.vY = 0; p.y = pl.y - p.h; grounded = true; jumpCount = 0; }
-            }
-        });
-
-        if (p.y > canvas.height) { hit(); }
-
-        // هجوم الوحوش الطائرة
-        let now = Date.now();
-        enemies.forEach(e => {
-            if (Math.abs(e.x - p.x) < 500 && now - e.lastS > 2500) {
-                enemyBullets.push({ x: e.x, y: e.y + 20, vY: 5 });
-                e.lastS = now;
-            }
-        });
-
-        // رصاص اللاعب
-        bullets.forEach((b, i) => {
-            b.x += b.vX;
-            enemies.forEach((e, ei) => {
-                if (b.x > e.x && b.x < e.x + e.w && b.y > e.y && b.y < e.y + e.h) {
-                    enemies.splice(ei, 1); bullets.splice(i, 1); score += 50;
-                }
-            });
-        });
-
-        // رصاص الأعداء
-        enemyBullets.forEach((eb, i) => {
-            eb.y += eb.vY;
-            if (eb.x < p.x + p.w && eb.x + 10 > p.x && eb.y < p.y + p.h && eb.y + 10 > p.y) {
-                enemyBullets.splice(i, 1); hit();
-            }
-        });
-
-        score = Math.max(score, Math.floor(p.x / 10));
-        document.getElementById("sc").innerText = score;
-        draw();
-        requestAnimationFrame(update);
+    function launchSystem(role, user) {
+        current_user = user;
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('main-app').style.display = 'block';
+        document.getElementById('header-title').innerText = (role === 'staff') ? "لوحة التحكم" : "مرحباً بك";
+        
+        if(role === 'staff') {
+            document.getElementById('staff-section').classList.remove('hidden');
+            document.getElementById('stat_books').innerText = db_bookings.length;
+            renderStaffAllHistory();
+        } else {
+            document.getElementById('patient-section').classList.remove('hidden');
+            updateDoctorList(); renderPatientHistory();
+        }
     }
 
-    function hit() {
-        lives--;
-        document.getElementById("hp").innerText = "❤️".repeat(lives);
-        if (lives <= 0) { gameActive = false; alert("انتهت اللعبة يا زكريا! نقاطك: " + score); location.reload(); }
-        else { p.x -= 200; p.y = 0; p.vY = 0; }
+    function addNewDoctor() {
+        const name = document.getElementById('new_doc_name').value;
+        const spec = document.getElementById('new_doc_spec').value;
+        if(name && spec) {
+            db_doctors.push({id: Date.now(), name, spec});
+            localStorage.setItem('h_doctors', JSON.stringify(db_doctors));
+            alert("تم الحفظ!"); location.reload();
+        }
     }
 
-    function draw() {
-        ctx.clearRect(0,0, canvas.width, canvas.height);
-        ctx.save();
-        ctx.translate(-p.x + 100, 0);
-
-        // رسم السحاب
-        ctx.fillStyle = "white";
-        for(let i=0; i<20; i++) { ctx.beginPath(); ctx.arc(i*500, 100, 30, 0, Math.PI*2); ctx.fill(); }
-
-        // رسم المنصات
-        plats.forEach(pl => {
-            ctx.fillStyle = "#2ed573"; ctx.fillRect(pl.x, pl.y, pl.w, 10);
-            ctx.fillStyle = "#747d8c"; ctx.fillRect(pl.x, pl.y + 10, pl.w, pl.h - 10);
-        });
-
-        // رسم الوحوش
-        enemies.forEach(e => {
-            ctx.fillStyle = "#ff4757"; ctx.fillRect(e.x, e.y, e.w, e.h);
-            ctx.fillStyle = "white"; ctx.fillRect(e.x+5, e.y+10, 10, 10); ctx.fillRect(e.x+25, e.y+10, 10, 10);
-        });
-
-        // رصاص
-        ctx.fillStyle = "yellow"; bullets.forEach(b => ctx.fillRect(b.x, b.y, 15, 5));
-        ctx.fillStyle = "#1e90ff"; enemyBullets.forEach(eb => ctx.fillRect(eb.x, eb.y, 10, 10));
-
-        // بطلنا زكريا
-        ctx.fillStyle = "#ffdbac"; ctx.fillRect(p.x+5, p.y, 30, 30); // رأس
-        ctx.fillStyle = "#2f3542"; ctx.fillRect(p.x, p.y+30, 40, 30); // جسم
-        ctx.fillStyle = "gold"; ctx.font = "bold 12px Arial"; ctx.fillText("ZAKARIA", p.x-5, p.y-10);
-
-        ctx.restore();
+    function updateDoctorList() {
+        const select = document.getElementById('booking_doctor_list');
+        select.innerHTML = db_doctors.map(d => `<option value="${d.id}">${d.name} (${d.spec})</option>`).join('');
     }
 
-    const setKey = (id, k) => {
-        const b = document.getElementById(id);
-        b.ontouchstart = (e) => { 
-            e.preventDefault(); 
-            if(id === 'j') {
-                if(jumpCount < 2) { p.vY = -p.jump; jumpCount++; }
-            } else if(id === 's') {
-                bullets.push({ x: p.x + (p.dir=="R"?40:0), y: p.y + 35, vX: p.dir=="R"?15:-15 });
-            } else { keys[k] = true; }
-        };
-        b.ontouchend = (e) => { e.preventDefault(); keys[k] = false; };
-    };
-    setKey('l', 'L'); setKey('r', 'R'); setKey('j', 'J'); setKey('s', 'S');
+    function makeBooking() {
+        const docId = document.getElementById('booking_doctor_list').value;
+        const date = document.getElementById('booking_date').value;
+        if(docId && date) {
+            const doctor = db_doctors.find(d => d.id == docId);
+            db_bookings.push({p_phone: current_user.phone, p_name: current_user.name, d_name: doctor.name, date: date});
+            localStorage.setItem('h_bookings', JSON.stringify(db_bookings));
+            alert("تم الحجز!"); renderPatientHistory();
+        }
+    }
 
-    init(); update();
+    function renderStaffAllHistory() {
+        document.getElementById('staff_all_history').innerHTML = db_bookings.map(b => `<div style='padding:10px; border-bottom:1px solid #eee'>${b.p_name} -> ${b.d_name} (${b.date})</div>`).join('') || "لا يوجد حجوزات.";
+    }
+
+    function renderPatientHistory() {
+        document.getElementById('patient_history').innerHTML = db_bookings.filter(b => b.p_phone === current_user.phone).map(b => `<div style='padding:10px; border-bottom:1px solid #eee'>✅ موعد مع ${b.d_name} في ${b.date}</div>`).join('') || "لا يوجد.";
+    }
+
+    function closeSystem() {
+        if(confirm("هل تريد إغلاق المنظومة؟")) {
+            window.close();
+            // لضمان الإغلاق في المتصفحات التي تمنع window.close
+            document.body.innerHTML = "<div style='text-align:center; margin-top:50px;'><h2>تم إغلاق المنظومة بنجاح.</h2><button onclick='location.reload()'>إعادة فتح</button></div>";
+        }
+    }
 </script>
 </body>
 </html>
